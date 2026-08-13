@@ -39,9 +39,17 @@ Logs `processing: <n>` and fires the Slack card when it's below the threshold.
 
 ## Alerts
 
-- **Processing is low** — `< 100`, with the full Ready/Processing/Crawled line.
-  Change `THRESHOLD` at the top of `src/index.js`.
-- **Failure** — login broke, API non-200, or the field vanished from the response.
+Both cards are emoji-free, put the counts in a two-column stat grid (a `section`
+with a `fields` array), and end with an **Open Database Stats** button plus the
+check time.
+
+- **Crawl Processing Low** — fires below `THRESHOLD` (top of `src/index.js`).
+  Grid shows Ready / Processing / Crawled / Threshold.
+- **Crawler Check Failed** — login broke, API non-200, or the field vanished from
+  the response. Carries the branded thumbnail from `IMAGE_URL`, served out of
+  `github_assets/failure-image.png` in this repo via `raw.githubusercontent.com`.
+  That URL only resolves while the repo is **public** — Slack cannot fetch
+  token-signed private raw URLs.
 
 ## Schedule
 

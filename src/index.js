@@ -11,6 +11,10 @@ const BASE = "https://crawl.carveragents.ai";
 // Alert when Processing drops below this.
 const THRESHOLD = 100;
 
+// Served from the public repo; Slack needs a reachable https URL it can fetch.
+const IMAGE_URL =
+  "https://raw.githubusercontent.com/R-Anurag/carver-crawl-monitor/main/github_assets/failure-image.png";
+
 async function getProcessingCount(env) {
   const key = env.CARVER_ACCESS_KEY;
   if (!key) throw new Error("CARVER_ACCESS_KEY is not set");
@@ -50,36 +54,60 @@ async function slack(env, blocks, fallback) {
   if (!res.ok) throw new Error(`slack webhook HTTP ${res.status}: ${await res.text()}`);
 }
 
+// Both cards end the same way: the verify link as a real button, then a timestamp.
+const linkButton = () => ({
+  type: "actions",
+  elements: [
+    {
+      type: "button",
+      action_id: "open_stats",
+      text: { type: "plain_text", text: "Open Database Stats", emoji: false },
+      url: `${BASE}/database-stats/`,
+      style: "primary",
+    },
+  ],
+});
+
+const checkedAt = (ts) => ({
+  type: "context",
+  elements: [
+    { type: "mrkdwn", text: `Checked <!date^${ts}^{date_short_pretty} {time}|${new Date(ts * 1000).toISOString()}>` },
+  ],
+});
+
+// A section's `fields` array renders as a two-column grid — the stat cards.
+const stat = (label, value) => ({ type: "mrkdwn", text: `*${label}*\n\`${value.toLocaleString()}\`` });
+
 function stalledCard({ processing, ready, crawled }, ts) {
   return [
-    { type: "header", text: { type: "plain_text", text: "🛑 Crawl Processing is low", emoji: true } },
+    { type: "header", text: { type: "plain_text", text: "Crawl Processing Low", emoji: false } },
     {
       type: "section",
       text: {
         type: "mrkdwn",
-        text: `*Feed Entries* — only *${processing}* processing (alerts below ${THRESHOLD}).\n\`${ready.toLocaleString()} Ready : ${processing} Processing : ${crawled.toLocaleString()} Crawled\``,
+        text: `*Feed Entries* — only *${processing.toLocaleString()}* processing, below the threshold of *${THRESHOLD.toLocaleString()}*.`,
       },
     },
     {
-      type: "context",
-      elements: [
-        { type: "mrkdwn", text: `<${BASE}/database-stats/|Open database stats>` },
-        { type: "mrkdwn", text: `*When:* <!date^${ts}^{date_short_pretty} {time}|${new Date(ts * 1000).toISOString()}>` },
-      ],
+      type: "section",
+      fields: [stat("Ready", ready), stat("Processing", processing), stat("Crawled", crawled), stat("Threshold", THRESHOLD)],
     },
+    linkButton(),
+    checkedAt(ts),
   ];
 }
 
 function errorCard(err, ts) {
   return [
-    { type: "header", text: { type: "plain_text", text: "🚨 carver-crawl-monitor failed", emoji: true } },
-    { type: "section", text: { type: "mrkdwn", text: "*Error*\n```" + err.message + "```" } },
+    { type: "header", text: { type: "plain_text", text: "Crawler Check Failed", emoji: false } },
     {
-      type: "context",
-      elements: [
-        { type: "mrkdwn", text: `*When:* <!date^${ts}^{date_short_pretty} {time}|${new Date(ts * 1000).toISOString()}>` },
-      ],
+      type: "section",
+      text: { type: "mrkdwn", text: "*carver-crawl-monitor* could not read the crawl stats." },
+      accessory: { type: "image", image_url: IMAGE_URL, alt_text: "Crawler failed" },
     },
+    { type: "section", text: { type: "mrkdwn", text: "*Error*\n```" + err.message + "```" } },
+    linkButton(),
+    checkedAt(ts),
   ];
 }
 
