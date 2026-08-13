@@ -1,4 +1,4 @@
-# Cron-only Worker that alerts Slack when Feed Entries "Processing" drops below 100.
+# Cron-only Worker that alerts Slack when Feed Entries "Processing" hits 0.
 #
 # Secrets (never in this file):
 #   npx wrangler secret put CARVER_ACCESS_KEY

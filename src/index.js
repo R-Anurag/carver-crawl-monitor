@@ -1,5 +1,5 @@
 // Cron-only Cloudflare Worker: alerts Slack when the "Processing" count under
-// Feed Entries on https://crawl.carveragents.ai/database-stats/ drops below THRESHOLD.
+// Feed Entries on https://crawl.carveragents.ai/database-stats/ hits 0.
 //
 // The page renders "- Ready : - Processing : - Crawled" client-side from
 // /api/database-stats-api/ (see /static/js/database_stats.js), so there is
@@ -7,9 +7,6 @@
 // Processing == overview.entries.sent_for_crawl.
 
 const BASE = "https://crawl.carveragents.ai";
-
-// Alert when Processing drops below this.
-const THRESHOLD = 100;
 
 // Served from the public repo; Slack needs a reachable https URL it can fetch.
 const IMAGE_URL =
@@ -80,17 +77,15 @@ const stat = (label, value) => ({ type: "mrkdwn", text: `*${label}*\n\`${value.t
 
 function stalledCard({ processing, ready, crawled }, ts) {
   return [
-    { type: "header", text: { type: "plain_text", text: "Crawl Processing Low", emoji: false } },
+    { type: "header", text: { type: "plain_text", text: "Crawl Processing Stopped", emoji: false } },
+    { type: "image", image_url: IMAGE_URL, alt_text: "Crawler stopped" },
     {
       type: "section",
-      text: {
-        type: "mrkdwn",
-        text: `*Feed Entries* — only *${processing.toLocaleString()}* processing, below the threshold of *${THRESHOLD.toLocaleString()}*.`,
-      },
+      text: { type: "mrkdwn", text: "*Feed Entries* — nothing is being processed right now." },
     },
     {
       type: "section",
-      fields: [stat("Ready", ready), stat("Processing", processing), stat("Crawled", crawled), stat("Threshold", THRESHOLD)],
+      fields: [stat("Ready", ready), stat("Processing", processing), stat("Crawled", crawled)],
     },
     linkButton(),
     checkedAt(ts),
@@ -116,8 +111,8 @@ async function check(env, whenMs) {
   try {
     const stats = await getProcessingCount(env);
     console.log("processing:", stats.processing);
-    if (stats.processing < THRESHOLD) {
-      await slack(env, stalledCard(stats, ts), `Crawl Processing is ${stats.processing} (below ${THRESHOLD})`);
+    if (stats.processing === 0) {
+      await slack(env, stalledCard(stats, ts), "Crawl Processing has stopped");
     }
     return stats;
   } catch (err) {
