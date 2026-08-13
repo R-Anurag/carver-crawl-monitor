@@ -1,0 +1,26 @@
+# Cron-only Worker that alerts Slack when Feed Entries "Processing" drops below 100.
+#
+# Secrets (never in this file):
+#   npx wrangler secret put CARVER_ACCESS_KEY
+#   npx wrangler secret put SLACK_WEBHOOK_URL
+
+name = "carver-crawl-monitor"
+main = "src/index.js"
+compatibility_date = "2026-05-03"
+
+# Cron-only: no *.workers.dev URL, no `fetch` handler.
+workers_dev = false
+
+# Cron Triggers are UTC-only (IST = UTC+5:30):
+#   IST 09:30 -> UTC 04:00
+#   IST 16:15 -> UTC 10:45
+#   IST 16:30 -> UTC 11:00
+#   IST 19:30 -> UTC 14:00
+[triggers]
+crons = ["0 4,14 * * *", "45 10 * * *", "0 11 * * *"]
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 1
+persist = true
+invocation_logs = true
