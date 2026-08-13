@@ -13,11 +13,9 @@ workers_dev = false
 
 # Cron Triggers are UTC-only (IST = UTC+5:30):
 #   IST 09:30 -> UTC 04:00
-#   IST 16:15 -> UTC 10:45
-#   IST 16:30 -> UTC 11:00
 #   IST 19:30 -> UTC 14:00
 [triggers]
-crons = ["0 4,14 * * *", "45 10 * * *", "0 11 * * *"]
+crons = ["0 4,14 * * *"]
 
 [observability.logs]
 enabled = true

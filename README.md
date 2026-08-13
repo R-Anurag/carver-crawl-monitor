@@ -1,7 +1,7 @@
 # carver-crawl-monitor
 
-Cron-only Cloudflare Worker. Four times a day (09:30, 16:15, 16:30 and 19:30 IST) it checks
-the **Processing** count under *Feed Entries* on <https://crawl.carveragents.ai/database-stats/>
+Cron-only Cloudflare Worker. Twice a day (09:30 and 19:30 IST) it checks the **Processing**
+count under *Feed Entries* on <https://crawl.carveragents.ai/database-stats/>
 and posts a Slack alert when it's `0`.
 
 ## How it reads the number
@@ -53,5 +53,5 @@ check time.
 
 ## Schedule
 
-`crons = ["0 4,14 * * *", "45 10 * * *", "0 11 * * *"]` in `wrangler.toml`. Cron
-Triggers are UTC-only, so that's **09:30, 16:15, 16:30 and 19:30 IST**.
+`crons = ["0 4,14 * * *"]` in `wrangler.toml`. Cron Triggers are UTC-only, so
+that's **09:30 and 19:30 IST**.
