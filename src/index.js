@@ -13,11 +13,17 @@ const IMAGE_URL =
   "https://raw.githubusercontent.com/R-Anurag/carver-crawl-monitor/main/github_assets/failure-image.png";
 
 // Cloudflare hands back transient 5xx (526 on login, 504 on the stats API) when
-// the origin blips, so one retry keeps a 30s wobble from paging us.
-async function fetchRetrying(url, init) {
+// the origin blips, and a stalled origin hangs the fetch outright. One retry —
+// on a 5xx, a timeout, or any network error — keeps a 30s wobble from paging us.
+// Healthy calls answer in ~1s, so 20s is already deep into "something is wrong".
+export async function fetchRetrying(url, init) {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, init);
-    if (res.status < 500 || attempt === 1) return res;
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
+      if (res.status < 500 || attempt === 1) return res;
+    } catch (err) {
+      if (attempt === 1) throw new Error(`${url} failed: ${err.message}`);
+    }
     await new Promise((r) => setTimeout(r, 5000));
   }
 }
