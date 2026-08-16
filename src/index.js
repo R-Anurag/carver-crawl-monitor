@@ -12,28 +12,31 @@ const BASE = "https://crawl.carveragents.ai";
 const IMAGE_URL =
   "https://raw.githubusercontent.com/R-Anurag/carver-crawl-monitor/main/github_assets/failure-image.png";
 
+// Cloudflare hands back transient 5xx (526 on login, 504 on the stats API) when
+// the origin blips, so one retry keeps a 30s wobble from paging us.
+async function fetchRetrying(url, init) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, init);
+    if (res.status < 500 || attempt === 1) return res;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+}
+
 async function getProcessingCount(env) {
   const key = env.CARVER_ACCESS_KEY;
   if (!key) throw new Error("CARVER_ACCESS_KEY is not set");
 
   // Log in for a fresh session cookie (the API 302s to /login/ without one).
-  // Cloudflare hands back a transient 5xx (521/526/...) when the origin blips,
-  // so one retry keeps a 30s outage from paging us.
-  let login;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    login = await fetch(`${BASE}/login/`, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({ access_key: key }),
-      redirect: "manual",
-    });
-    if (login.status < 500) break;
-    await new Promise((r) => setTimeout(r, 5000));
-  }
+  const login = await fetchRetrying(`${BASE}/login/`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ access_key: key }),
+    redirect: "manual",
+  });
   const cookie = (login.headers.get("set-cookie") || "").match(/sessionid=[^;]+/)?.[0];
   if (!cookie) throw new Error(`login failed: HTTP ${login.status}, no sessionid cookie`);
 
-  const res = await fetch(`${BASE}/api/database-stats-api/`, {
+  const res = await fetchRetrying(`${BASE}/api/database-stats-api/`, {
     headers: { accept: "application/json", cookie },
     redirect: "manual",
   });
