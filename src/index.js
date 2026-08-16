@@ -17,12 +17,19 @@ async function getProcessingCount(env) {
   if (!key) throw new Error("CARVER_ACCESS_KEY is not set");
 
   // Log in for a fresh session cookie (the API 302s to /login/ without one).
-  const login = await fetch(`${BASE}/login/`, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ access_key: key }),
-    redirect: "manual",
-  });
+  // Cloudflare hands back a transient 5xx (521/526/...) when the origin blips,
+  // so one retry keeps a 30s outage from paging us.
+  let login;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    login = await fetch(`${BASE}/login/`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ access_key: key }),
+      redirect: "manual",
+    });
+    if (login.status < 500) break;
+    await new Promise((r) => setTimeout(r, 5000));
+  }
   const cookie = (login.headers.get("set-cookie") || "").match(/sessionid=[^;]+/)?.[0];
   if (!cookie) throw new Error(`login failed: HTTP ${login.status}, no sessionid cookie`);
 
